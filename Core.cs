@@ -161,6 +161,7 @@ internal static class CoreTests
             Core.Toggle(p,Core.List(p,"mods").Single());
             if(Core.List(p,"mods").Single().Enabled)return 2;
             try {Core.Safe(p.Root,"../escape");return 3;}catch(IOException){}
+            Transactions.Test(p,source);
             Core.Save(new Settings{Profiles=new(){p}});
             return Core.Load().Profiles.Single()==p?0:4;
         } catch{return 5;}finally{Directory.Delete(root,true);}
