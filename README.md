@@ -11,7 +11,7 @@ Independent Minecraft content manager. **Early preview — stop Minecraft/server
 
 ## Build
 Install .NET 10 SDK. Run `dotnet run` or `dotnet run -- --self-test`.
-Windows CI publishes a single-file self-contained x64 executable and checksum. Stable tags vX.Y.Z publish release assets; update checks only use stable releases. The update checksum verifies integrity but is not a code signature. The repository and release publisher must be trusted. Linux/macOS packaging is not yet provided.
+Windows CI publishes a single-file self-contained x64 executable and checksum. CI builds Setup.exe with Inno Setup (per-user installation, optional desktop shortcut). A successful main build publishes a release only if the project version is new; stable tags must match the project version. Update checks use published stable releases. The update checksum verifies integrity but is not a code signature. The repository and release publisher must be trusted. Linux/macOS packaging is not yet provided.
 
 ## Safety
 Backups cover individual content files, not worlds or complete game directories. Enable/disable creates two snapshots (source and destination); restore both if reversing a rename. Only use trusted mods and plugins; archive validation is not a malware scanner. Profiles do not launch or install Minecraft. Back up worlds independently. App updater requires a writable install folder and retains one previous version.

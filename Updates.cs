@@ -41,7 +41,7 @@ public static class Updates
     public static void Rollback()
     {
         var exe=Exe();if(!File.Exists(exe+".previous"))throw new IOException("No previous application executable retained.");
-        Start(exe,"",true);
+        Start(exe,exe,true);
     }
     static void Start(string exe,string stage,bool rollback)
     {
@@ -65,14 +65,14 @@ try {
   Move-Item -LiteralPath $Target -Destination $old
   try {
     Move-Item -LiteralPath $temp -Destination $Target
-    $p=Start-Process -FilePath $Target -PassThru
+    $p=Start-Process -FilePath $Target -ArgumentList '--skip-update-check' -PassThru
     if ($p.WaitForExit(3500)) { throw 'Updated application exited during startup' }
     Move-Item -LiteralPath $old -Destination $backup -Force
   } catch {
     if ($p -and !$p.HasExited) { Stop-Process -Id $p.Id -Force }
     if (Test-Path -LiteralPath $Target) { Remove-Item -LiteralPath $Target -Force }
     Move-Item -LiteralPath $old -Destination $Target
-    Start-Process -FilePath $Target
+    Start-Process -FilePath $Target -ArgumentList '--skip-update-check'
     throw
   }
   'Update completed' | Out-File -FilePath $log

@@ -7,9 +7,14 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: windows-latest
+    outputs:
+      version: ${{ steps.publish.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -23,25 +28,35 @@ jobs:
           dotnet run -c Release --no-build -- --self-test
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Publish single-file executable
+        id: publish
         shell: pwsh
         run: |
-          $version = '0.1.0'
-          if ($env:GITHUB_REF_TYPE -eq 'tag') {
-            $version = $env:GITHUB_REF_NAME.TrimStart('v')
-            if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Use a stable vX.Y.Z tag' }
-          }
+          [xml]$project = Get-Content BlockForge.csproj
+          $version = [string]$project.Project.PropertyGroup.Version
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid project version' }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") { throw 'Tag and project version differ' }
+          "version=$version" >> $env:GITHUB_OUTPUT
           dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:Version=$version -o publish
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           (Get-FileHash publish/BlockForge.exe -Algorithm SHA256).Hash | Set-Content publish/BlockForge.exe.sha256
-      - name: Upload executable
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { choco install innosetup -y --no-progress; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
+          & $iscc "/DAppVersion=${{ steps.publish.outputs.version }}" installer.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item dist/Setup.exe publish/Setup.exe
+      - name: Upload executable and installer
         uses: actions/upload-artifact@v4
         with:
           name: BlockForge-Windows-x64
           path: |
             publish/BlockForge.exe
             publish/BlockForge.exe.sha256
+            publish/Setup.exe
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -50,8 +65,14 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: BlockForge-Windows-x64
-      - name: Publish stable release
+      - name: Publish new version once
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release create "$GITHUB_REF_NAME" BlockForge.exe BlockForge.exe.sha256 --verify-tag --generate-notes
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "Version already released. Increase project Version to publish a new update."
+          else
+            gh release create "v$VERSION" BlockForge.exe BlockForge.exe.sha256 Setup.exe --target "$GITHUB_SHA" --title "BlockForge v$VERSION" --notes "Early preview. See README for implemented features and limitations."
+          fi

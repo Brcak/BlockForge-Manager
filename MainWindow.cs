@@ -43,7 +43,7 @@ public sealed class MainWindow : Window
         var main=new StackPanel{Margin=new Thickness(20),Spacing=14,Children={header,Row(profiles,Button("Add profile",AddProfile),Button("Detect installations",Detect),Button("Refresh",()=>{Refresh();return Task.CompletedTask;})),tabs,status}};
         Content=new DockPanel{Children={menu,new ScrollViewer{Content=main}}}; DockPanel.SetDock(menu,Dock.Top);
         ReloadProfiles();
-        Opened+=async (_,_)=>{if(settings.AutoCheck)await Guard(()=>CheckUpdate(false));};
+        Opened+=async (_,_)=>{if(settings.AutoCheck&&!Environment.GetCommandLineArgs().Contains("--skip-update-check"))await Guard(()=>CheckUpdate(false));};
     }
     static StackPanel Row(params Control[] controls)=>new StackPanel{Orientation=Orientation.Horizontal,Spacing=7}.WithChildren(controls);
     Button Button(string title,Func<Task> action)
